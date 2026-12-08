@@ -1,0 +1,125 @@
+
+# Generic daily changelog configuration
+# Requires git-cliff 2.14.2 or newer.
+
+[changelog]
+header = """
+# Changelog
+
+All notable changes to this project are documented in this file.
+
+The changelog format is inspired by [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
+
+Version numbers follow a three-component scheme inspired by
+[Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+Daily tags track development progress, while manually created tags represent project milestones.
+"""
+
+body = """
+{% if version -%}
+## [{{ version | trim_start_matches(pat="v") }}] - {{ timestamp | date(format="%Y-%m-%d") }}
+{% else -%}
+## [Unreleased]
+{% endif -%}
+
+{% if message %}
+### Release notes
+
+{{ message | trim }}
+{% endif %}
+
+{% for group, commits in commits | group_by(attribute="group") %}
+## {{ group | striptags | trim }}
+
+{% for commit in commits %}
+- [`{{ commit.id | truncate(length=7, end="") }}`](https://github.com/{{ remote.github.owner }}/{{ remote.github.repo }}/commit/{{ commit.id }}) {{ commit.message | trim | replace(from="\\n", to="\\n  ") }}
+{% endfor %}
+{% endfor %}
+"""
+
+footer = """
+{% for release in releases -%}
+{% if release.version and release.previous and release.previous.version -%}
+[{{ release.version | trim_start_matches(pat="v") }}]: https://github.com/{{ remote.github.owner }}/{{ remote.github.repo }}/compare/{{ release.previous.version }}..{{ release.version }}
+{% elif release.version -%}
+[{{ release.version | trim_start_matches(pat="v") }}]: https://github.com/{{ remote.github.owner }}/{{ remote.github.repo }}/tree/{{ release.version }}
+{% elif release.previous and release.previous.version -%}
+[unreleased]: https://github.com/{{ remote.github.owner }}/{{ remote.github.repo }}/compare/{{ release.previous.version }}..HEAD
+{% endif -%}
+{% endfor %}
+"""
+
+trim = true
+output = "CHANGELOG.md"
+
+
+[git]
+# Do not require Conventional Commits.
+conventional_commits = false
+filter_unconventional = false
+split_commits = false
+
+# Keep commits that do not match a known category.
+filter_commits = false
+fail_on_unmatched_commit = false
+
+# Use semantic version tags with three numeric components.
+# Both v0.1.23 and 0.1.23 are accepted.
+tag_pattern = '^v?[0-9]+\.[0-9]+\.[0-9]+$'
+
+# Process commits chronologically.
+topo_order = false
+topo_order_commits = false
+sort_commits = "oldest"
+
+# Classify first, then remove the recognized prefix.
+processing_order = [
+    "commit_parsers",
+    "commit_preprocessors",
+]
+
+# First matching parser determines the category.
+commit_parsers = [
+    # Exclude merge commits.
+    { field = "merge_commit", pattern = "^true$", skip = true },
+
+    # Added
+    { message = '(?i)^[ \t]*(?:add|added)(?:[ \t:–—-]|$)', group = '<!-- 01 -->Added:' },
+
+    # Changed
+    { message = '(?i)^[ \t]*(?:change|changed|modify|modified)(?:[ \t:–—-]|$)', group = '<!-- 02 -->Changed:' },
+
+    # Deleted
+    { message = '(?i)^[ \t]*(?:delete|deleted)(?:[ \t:–—-]|$)', group = '<!-- 03 -->Deleted:' },
+
+    # Fixed
+    { message = '(?i)^[ \t]*(?:fix|fixed)(?:[ \t:–—-]|$)', group = '<!-- 04 -->Fixed:' },
+
+    # Improved
+    { message = '(?i)^[ \t]*(?:improve|improved)(?:[ \t:–—-]|$)', group = '<!-- 05 -->Improved:' },
+
+    # Refactored
+    { message = '(?i)^[ \t]*(?:refactor|refactored)(?:[ \t:–—-]|$)', group = '<!-- 06 -->Refactored:' },
+
+    # Removed
+    { message = '(?i)^[ \t]*(?:remove|removed)(?:[ \t:–—-]|$)', group = '<!-- 07 -->Removed:' },
+
+    # Renamed
+    { message = '(?i)^[ \t]*(?:rename|renamed)(?:[ \t:–—-]|$)', group = '<!-- 08 -->Renamed:' },
+
+    # Updated
+    { message = '(?i)^[ \t]*(?:update|updated)(?:[ \t:–—-]|$)', group = '<!-- 09 -->Updated:' },
+
+    # Fallback: keep every other commit.
+    { message = ".*", group = '<!-- 99 -->Other:' },
+]
+
+# Remove only the recognized first word and its immediate separators.
+# The rest of the commit message, including its body, is retained.
+commit_preprocessors = [
+    {
+        pattern = '(?i)^[ \t]*(?:add|added|change|changed|delete|deleted|fix|fixed|improve|improved|modify|modified|refactor|refactored|remove|removed|rename|renamed|update|updated)(?:[ \t:–—-]+|$)',
+        replace = ""
+    },
+]
